@@ -67,3 +67,9 @@ WebSocket:
 - Dev perf logs:
   - stream flush timing (`[perf][stream]`)
   - monitor render timing (`[perf][render]`)
+
+## Quote Panel (Stage 5)
+
+- Live selected-symbol details synced with monitor updates
+- Last updated time with age and stale/fresh badge
+- Mini sparkline rendered from recent last-price history

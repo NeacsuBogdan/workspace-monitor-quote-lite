@@ -5,6 +5,7 @@ describe("quoteStore", () => {
   beforeEach(() => {
     useQuoteStore.setState({
       quotesBySymbol: new Map(),
+      priceHistoryBySymbol: new Map(),
       connectionState: "disconnected",
       connectionError: null,
       lastMessageTs: null
@@ -29,7 +30,9 @@ describe("quoteStore", () => {
     ]);
 
     const map = useQuoteStore.getState().quotesBySymbol;
+    const history = useQuoteStore.getState().priceHistoryBySymbol;
     expect(map.get("AAPL")?.last).toBe(100);
+    expect(history.get("AAPL")).toEqual([100]);
   });
 
   it("merges incoming ticks", () => {
@@ -79,8 +82,11 @@ describe("quoteStore", () => {
     ]);
 
     const map = useQuoteStore.getState().quotesBySymbol;
+    const history = useQuoteStore.getState().priceHistoryBySymbol;
     expect(map.get("AAPL")?.last).toBe(101);
     expect(map.get("MSFT")?.last).toBe(200);
+    expect(history.get("AAPL")).toEqual([100, 101]);
+    expect(history.get("MSFT")).toEqual([200]);
     expect(useQuoteStore.getState().lastMessageTs).not.toBeNull();
   });
 

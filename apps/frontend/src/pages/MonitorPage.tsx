@@ -100,6 +100,7 @@ function MonitorPage(): JSX.Element {
   }
 
   const quotesBySymbol = useQuoteStore((state) => state.quotesBySymbol);
+  const priceHistoryBySymbol = useQuoteStore((state) => state.priceHistoryBySymbol);
   const setSnapshot = useQuoteStore((state) => state.setSnapshot);
   const connectionState = useQuoteStore((state) => state.connectionState);
   const connectionError = useQuoteStore((state) => state.connectionError);
@@ -264,6 +265,7 @@ function MonitorPage(): JSX.Element {
 
   const selectedSymbolInfo = selectedSymbol ? symbolLookup.get(selectedSymbol) : undefined;
   const selectedQuote = selectedSymbol ? quotesBySymbol.get(selectedSymbol) : undefined;
+  const selectedHistory = selectedSymbol ? priceHistoryBySymbol.get(selectedSymbol) ?? [] : [];
   const statusLabel = useMemo(() => {
     if (connectionState === "connected") {
       return "Live";
@@ -386,7 +388,7 @@ function MonitorPage(): JSX.Element {
           sort={sortState}
           onSortChange={handleSortChange}
         />
-        <QuotePanel symbolInfo={selectedSymbolInfo} quote={selectedQuote} />
+        <QuotePanel symbolInfo={selectedSymbolInfo} quote={selectedQuote} history={selectedHistory} />
       </section>
     </main>
   );
