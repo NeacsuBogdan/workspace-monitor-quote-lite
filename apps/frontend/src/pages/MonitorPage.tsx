@@ -1,9 +1,11 @@
-import type { Quote, SymbolInfo } from "@workspace/shared";
+import type { SymbolInfo } from "@workspace/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import MonitorGrid from "../components/MonitorGrid";
 import { buildRows } from "../components/monitorRows";
 import QuotePanel from "../components/QuotePanel";
+import { useQuoteStream } from "../hooks/useQuoteStream";
 import { fetchQuotes, fetchSymbols } from "../lib/api";
+import { useQuoteStore } from "../store/quoteStore";
 
 interface Watchlist {
   id: string;
@@ -44,9 +46,13 @@ function MonitorPage(): JSX.Element {
   const [activeWatchlistId, setActiveWatchlistId] = useState<string>("core-tech");
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState<string>("");
-  const [quotesBySymbol, setQuotesBySymbol] = useState<Map<string, Quote>>(new Map());
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const quotesBySymbol = useQuoteStore((state) => state.quotesBySymbol);
+  const setSnapshot = useQuoteStore((state) => state.setSnapshot);
+  const connectionState = useQuoteStore((state) => state.connectionState);
+  const connectionError = useQuoteStore((state) => state.connectionError);
+  const lastMessageTs = useQuoteStore((state) => state.lastMessageTs);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,13 +97,14 @@ function MonitorPage(): JSX.Element {
   );
 
   const watchlistSymbols = useMemo(() => activeWatchlist?.symbols ?? [], [activeWatchlist]);
+  useQuoteStream(watchlistSymbols);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadQuotes(): Promise<void> {
       if (watchlistSymbols.length === 0) {
-        setQuotesBySymbol(new Map());
+        setSnapshot([]);
         return;
       }
 
@@ -106,7 +113,7 @@ function MonitorPage(): JSX.Element {
         if (cancelled) {
           return;
         }
-        setQuotesBySymbol(new Map(quotes.map((quote) => [quote.symbol, quote] as const)));
+        setSnapshot(quotes);
         setLoadError(null);
       } catch (error) {
         if (cancelled) {
@@ -120,7 +127,7 @@ function MonitorPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [watchlistSymbols]);
+  }, [watchlistSymbols, setSnapshot]);
 
   useEffect(() => {
     if (watchlistSymbols.length === 0) {
@@ -180,15 +187,30 @@ function MonitorPage(): JSX.Element {
 
   const selectedSymbolInfo = selectedSymbol ? symbolLookup.get(selectedSymbol) : undefined;
   const selectedQuote = selectedSymbol ? quotesBySymbol.get(selectedSymbol) : undefined;
+  const statusLabel = useMemo(() => {
+    if (connectionState === "connected") {
+      return "Live";
+    }
+    if (connectionState === "connecting") {
+      return "Connecting";
+    }
+    if (connectionState === "reconnecting") {
+      return "Reconnecting";
+    }
+    if (connectionState === "error") {
+      return "Error";
+    }
+    return "Disconnected";
+  }, [connectionState]);
 
   return (
     <main className="monitor-shell">
       <header className="top-bar">
         <div>
           <h1>Workspace Monitor + Quote Lite</h1>
-          <p>Snapshot monitor for selected watchlist symbols.</p>
+          <p>Live monitor stream for selected watchlist symbols.</p>
         </div>
-        <div className="status-chip">{loadError ? "Error" : "Snapshot Connected"}</div>
+        <div className={`status-chip status-${connectionState}`}>{statusLabel}</div>
       </header>
 
       <section className="toolbar">
@@ -230,6 +252,10 @@ function MonitorPage(): JSX.Element {
       </section>
 
       {loadError ? <p className="error-banner">{loadError}</p> : null}
+      {connectionError ? <p className="error-banner">{connectionError}</p> : null}
+      {lastMessageTs ? (
+        <p className="loading-banner">Last stream update: {new Date(lastMessageTs).toLocaleTimeString()}</p>
+      ) : null}
       {isLoading ? <p className="loading-banner">Loading symbols and snapshot quotes...</p> : null}
 
       <section className="content-grid">

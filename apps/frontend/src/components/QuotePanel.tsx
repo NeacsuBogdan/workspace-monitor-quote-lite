@@ -59,7 +59,7 @@ function QuotePanel({ symbolInfo, quote }: QuotePanelProps): JSX.Element {
           <dd>{formatPrice(quote?.low)}</dd>
         </div>
       </dl>
-      <p className="placeholder-note">Snapshot mode only in Stage 2. Live updates arrive in Stage 3.</p>
+      <p className="placeholder-note">Streaming updates active. Panel values follow live monitor ticks.</p>
       <p className="updated-time">Last updated: {formatTime(quote?.ts)}</p>
     </aside>
   );
