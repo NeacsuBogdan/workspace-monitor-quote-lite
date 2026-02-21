@@ -1,0 +1,1 @@
+# workspace-monitor-quote-lite
