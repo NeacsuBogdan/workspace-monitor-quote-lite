@@ -1,5 +1,6 @@
 import type { Quote, ServerMessage } from "@workspace/shared";
 import { useEffect, useMemo, useRef } from "react";
+import { useAlertStore } from "../store/alertStore";
 import { useQuoteStore } from "../store/quoteStore";
 
 const UI_THROTTLE_MS = 120;
@@ -35,6 +36,7 @@ export function useQuoteStream(symbols: string[]): void {
   const applyTickBatch = useQuoteStore((state) => state.applyTickBatch);
   const setConnectionState = useQuoteStore((state) => state.setConnectionState);
   const markMessageActivity = useQuoteStore((state) => state.markMessageActivity);
+  const evaluateBatch = useAlertStore((state) => state.evaluateBatch);
 
   const wsUrl = useMemo(() => getWsUrl(), []);
   const desiredSymbolsRef = useRef<string[]>([]);
@@ -120,7 +122,9 @@ export function useQuoteStream(symbols: string[]): void {
 
       const startedAt = import.meta.env.DEV && typeof performance !== "undefined" ? performance.now() : 0;
       const queuedCount = pendingQuotesRef.current.size;
-      applyTickBatch([...pendingQuotesRef.current.values()]);
+      const batch = [...pendingQuotesRef.current.values()];
+      evaluateBatch(batch);
+      applyTickBatch(batch);
       pendingQuotesRef.current.clear();
 
       if (import.meta.env.DEV && typeof performance !== "undefined") {
@@ -296,5 +300,5 @@ export function useQuoteStream(symbols: string[]): void {
       subscribedSymbolsRef.current.clear();
       setConnectionState("disconnected", null);
     };
-  }, [applyTickBatch, markMessageActivity, setConnectionState, wsUrl]);
+  }, [applyTickBatch, evaluateBatch, markMessageActivity, setConnectionState, wsUrl]);
 }

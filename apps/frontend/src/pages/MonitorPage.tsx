@@ -1,5 +1,7 @@
 import type { SymbolInfo } from "@workspace/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AlertsPanel from "../components/AlertsPanel";
+import AlertToasts from "../components/AlertToasts";
 import MonitorGrid from "../components/MonitorGrid";
 import {
   buildRows,
@@ -390,6 +392,9 @@ function MonitorPage(): JSX.Element {
         />
         <QuotePanel symbolInfo={selectedSymbolInfo} quote={selectedQuote} history={selectedHistory} />
       </section>
+
+      <AlertsPanel selectedSymbol={selectedSymbol} symbolOptions={watchlistSymbols} />
+      <AlertToasts />
     </main>
   );
 }

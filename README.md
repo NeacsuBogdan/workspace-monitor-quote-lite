@@ -73,3 +73,13 @@ WebSocket:
 - Live selected-symbol details synced with monitor updates
 - Last updated time with age and stale/fresh badge
 - Mini sparkline rendered from recent last-price history
+
+## Alerts (Stage 6)
+
+- Alert rule types:
+  - `last > X`
+  - `last < X`
+  - `changePct > X`
+- Rules persisted in localStorage (`workspace-alert-rules-v1`)
+- Tick-driven alert evaluation with anti-duplicate transition logic and cooldown
+- Toast notifications plus in-app alert history
