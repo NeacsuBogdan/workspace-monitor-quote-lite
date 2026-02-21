@@ -16,11 +16,21 @@ export interface MonitorRowData {
 
 export type SortColumn = "symbol" | "last" | "change" | "changePct" | "bid" | "ask" | "volume";
 export type SortDirection = "asc" | "desc";
+export type VisibleMetricColumn = Exclude<SortColumn, "symbol">;
 
 export interface SortState {
   column: SortColumn;
   direction: SortDirection;
 }
+
+export const ALL_METRIC_COLUMNS: VisibleMetricColumn[] = [
+  "last",
+  "change",
+  "changePct",
+  "bid",
+  "ask",
+  "volume"
+];
 
 export function buildRows(
   entries: MonitorRowEntry[],

@@ -1,6 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import { FixedSizeList as List, type ListChildComponentProps } from "react-window";
-import type { MonitorRowData, SortColumn, SortState } from "./monitorRows";
+import type { MonitorRowData, SortColumn, SortState, VisibleMetricColumn } from "./monitorRows";
 
 interface MonitorGridProps {
   rows: MonitorRowData[];
@@ -8,12 +8,15 @@ interface MonitorGridProps {
   onSelectSymbol: (symbol: string) => void;
   sort: SortState;
   onSortChange: (column: SortColumn) => void;
+  visibleColumns: VisibleMetricColumn[];
 }
 
 interface RowRenderData {
   rows: MonitorRowData[];
   selectedSymbol: string | null;
   onSelectSymbol: (symbol: string) => void;
+  visibleColumns: VisibleMetricColumn[];
+  gridTemplate: string;
 }
 
 const ROW_HEIGHT = 46;
@@ -48,15 +51,30 @@ function getChangeClass(change: number | undefined): string {
   return change > 0 ? "up" : "down";
 }
 
-const sortColumns: Array<{ key: SortColumn; label: string; align?: "left" | "right" }> = [
-  { key: "symbol", label: "Symbol", align: "left" },
-  { key: "last", label: "Last", align: "right" },
-  { key: "change", label: "Chg", align: "right" },
-  { key: "changePct", label: "Chg%", align: "right" },
-  { key: "bid", label: "Bid", align: "right" },
-  { key: "ask", label: "Ask", align: "right" },
-  { key: "volume", label: "Volume", align: "right" }
-];
+const sortColumns: Record<SortColumn, { label: string; align: "left" | "right" }> = {
+  symbol: { label: "Symbol", align: "left" },
+  last: { label: "Last", align: "right" },
+  change: { label: "Chg", align: "right" },
+  changePct: { label: "Chg%", align: "right" },
+  bid: { label: "Bid", align: "right" },
+  ask: { label: "Ask", align: "right" },
+  volume: { label: "Volume", align: "right" }
+};
+
+function getGridTemplate(activeColumns: SortColumn[]): string {
+  const templateColumns: string[] = [];
+  for (const column of activeColumns) {
+    if (column === "symbol") {
+      templateColumns.push("minmax(180px, 1.6fr)");
+    } else if (column === "volume") {
+      templateColumns.push("minmax(110px, 1fr)");
+    } else {
+      templateColumns.push("minmax(70px, 0.8fr)");
+    }
+  }
+
+  return templateColumns.join(" ");
+}
 
 function getSortIndicator(column: SortColumn, sort: SortState): string {
   if (sort.column !== column) {
@@ -69,12 +87,16 @@ const GridRow = memo(function GridRow({
   row,
   isSelected,
   onSelectSymbol,
-  style
+  style,
+  visibleColumns,
+  gridTemplate
 }: {
   row: MonitorRowData;
   isSelected: boolean;
   onSelectSymbol: (symbol: string) => void;
   style: CSSProperties;
+  visibleColumns: VisibleMetricColumn[];
+  gridTemplate: string;
 }) {
   const changeClass = getChangeClass(row.quote?.change);
 
@@ -84,17 +106,59 @@ const GridRow = memo(function GridRow({
         type="button"
         className={`monitor-row ${isSelected ? "selected" : ""}`}
         onClick={() => onSelectSymbol(row.baseSymbol)}
+        style={{ gridTemplateColumns: gridTemplate }}
       >
         <span className="cell symbol">
           <strong>{row.symbol}</strong>
           <small>{row.name}</small>
         </span>
-        <span className="cell right">{formatPrice(row.quote?.last)}</span>
-        <span className={`cell right ${changeClass}`}>{formatSigned(row.quote?.change)}</span>
-        <span className={`cell right ${changeClass}`}>{formatSigned(row.quote?.changePct, "%")}</span>
-        <span className="cell right">{formatPrice(row.quote?.bid)}</span>
-        <span className="cell right">{formatPrice(row.quote?.ask)}</span>
-        <span className="cell right">{formatVolume(row.quote?.volume)}</span>
+        {visibleColumns.map((column) => {
+          if (column === "last") {
+            return (
+              <span key={column} className="cell right">
+                {formatPrice(row.quote?.last)}
+              </span>
+            );
+          }
+
+          if (column === "change") {
+            return (
+              <span key={column} className={`cell right ${changeClass}`}>
+                {formatSigned(row.quote?.change)}
+              </span>
+            );
+          }
+
+          if (column === "changePct") {
+            return (
+              <span key={column} className={`cell right ${changeClass}`}>
+                {formatSigned(row.quote?.changePct, "%")}
+              </span>
+            );
+          }
+
+          if (column === "bid") {
+            return (
+              <span key={column} className="cell right">
+                {formatPrice(row.quote?.bid)}
+              </span>
+            );
+          }
+
+          if (column === "ask") {
+            return (
+              <span key={column} className="cell right">
+                {formatPrice(row.quote?.ask)}
+              </span>
+            );
+          }
+
+          return (
+            <span key={column} className="cell right">
+              {formatVolume(row.quote?.volume)}
+            </span>
+          );
+        })}
       </button>
     </div>
   );
@@ -116,6 +180,8 @@ const VirtualRow = memo(function VirtualRow({
       style={style}
       isSelected={data.selectedSymbol === row.baseSymbol}
       onSelectSymbol={data.onSelectSymbol}
+      visibleColumns={data.visibleColumns}
+      gridTemplate={data.gridTemplate}
     />
   );
 });
@@ -125,27 +191,32 @@ function MonitorGrid({
   selectedSymbol,
   onSelectSymbol,
   sort,
-  onSortChange
+  onSortChange,
+  visibleColumns
 }: MonitorGridProps): JSX.Element {
   const listHeight = Math.max(ROW_HEIGHT, Math.min(MAX_LIST_HEIGHT, rows.length * ROW_HEIGHT));
+  const activeColumns = ["symbol", ...visibleColumns] as SortColumn[];
+  const gridTemplate = getGridTemplate(activeColumns);
   const listData: RowRenderData = {
     rows,
     selectedSymbol,
-    onSelectSymbol
+    onSelectSymbol,
+    visibleColumns,
+    gridTemplate
   };
 
   return (
     <section className="grid-shell" aria-label="Monitor grid">
-      <header className="monitor-header-row">
-        {sortColumns.map((column) => (
+      <header className="monitor-header-row" style={{ gridTemplateColumns: gridTemplate }}>
+        {activeColumns.map((column) => (
           <button
             type="button"
-            key={column.key}
-            className={`monitor-sort-cell ${column.align === "right" ? "right" : ""}`}
-            onClick={() => onSortChange(column.key)}
+            key={column}
+            className={`monitor-sort-cell ${sortColumns[column].align === "right" ? "right" : ""}`}
+            onClick={() => onSortChange(column)}
           >
-            {column.label}
-            {getSortIndicator(column.key, sort)}
+            {sortColumns[column].label}
+            {getSortIndicator(column, sort)}
           </button>
         ))}
       </header>

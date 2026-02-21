@@ -110,6 +110,59 @@ button {
   gap: 0.5rem;
 }
 
+.preferences-bar {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(320px, 2fr) auto;
+  align-items: end;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+}
+
+.column-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+}
+
+.column-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.column-toggles input {
+  min-height: auto;
+  padding: 0;
+}
+
+.preferences-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+
+.import-button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 2.2rem;
+  padding: 0 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  background: #f8fafc;
+  color: var(--ink-strong);
+}
+
+.import-button input {
+  display: none;
+}
+
 .content-grid {
   display: grid;
   gap: 1rem;
@@ -127,7 +180,6 @@ button {
 .monitor-header-row,
 .monitor-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.6fr) repeat(5, minmax(70px, 0.8fr)) minmax(110px, 1fr);
   gap: 0.45rem;
   align-items: center;
   padding: 0.5rem 0.75rem;
@@ -469,6 +521,14 @@ h1 {
 @media (max-width: 960px) {
   .toolbar {
     grid-template-columns: 1fr;
+  }
+
+  .preferences-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .preferences-actions {
+    justify-content: flex-start;
   }
 
   .content-grid {

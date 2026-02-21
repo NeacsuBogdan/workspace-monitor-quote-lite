@@ -1,32 +1,48 @@
 import type { SymbolInfo } from "@workspace/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import AlertsPanel from "../components/AlertsPanel";
 import AlertToasts from "../components/AlertToasts";
 import MonitorGrid from "../components/MonitorGrid";
 import {
+  ALL_METRIC_COLUMNS,
   buildRows,
   filterRows,
   sortRows,
   type MonitorRowEntry,
   type SortColumn,
-  type SortState
+  type SortState,
+  type VisibleMetricColumn
 } from "../components/monitorRows";
 import QuotePanel from "../components/QuotePanel";
 import { useQuoteStream } from "../hooks/useQuoteStream";
+import {
+  DEFAULT_EXPAND_MODE,
+  DEFAULT_SORT_STATE,
+  DEFAULT_VISIBLE_COLUMNS,
+  createMonitorPreferences,
+  hydratePreferencesForSymbols,
+  loadMonitorPreferences,
+  parseMonitorPreferencesJson,
+  saveMonitorPreferences,
+  serializeMonitorPreferences,
+  type ExpandMode,
+  type PreferenceWatchlist
+} from "../preferences/monitorPreferences";
 import { fetchQuotes, fetchSymbols } from "../lib/api";
 import { useQuoteStore } from "../store/quoteStore";
 
-interface Watchlist {
-  id: string;
-  name: string;
-  symbols: string[];
-}
-
-type ExpandMode = "watchlist" | "5000" | "10000";
-
 const BASE_SYMBOLS = ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "NFLX"];
 
-function createDefaultWatchlists(symbols: SymbolInfo[]): Watchlist[] {
+const columnLabels: Record<VisibleMetricColumn, string> = {
+  last: "Last",
+  change: "Chg",
+  changePct: "Chg%",
+  bid: "Bid",
+  ask: "Ask",
+  volume: "Volume"
+};
+
+function createDefaultWatchlists(symbols: SymbolInfo[]): PreferenceWatchlist[] {
   const symbolSet = new Set(symbols.map((item) => item.symbol));
   const core = BASE_SYMBOLS.filter((symbol) => symbolSet.has(symbol));
   const fallback = symbols.slice(0, 8).map((item) => item.symbol);
@@ -82,19 +98,27 @@ function createDisplayEntries(symbols: string[], mode: ExpandMode): MonitorRowEn
 }
 
 function MonitorPage(): JSX.Element {
+  const initialPreferences = useMemo(() => loadMonitorPreferences(), []);
   const [symbols, setSymbols] = useState<SymbolInfo[]>([]);
-  const [watchlists, setWatchlists] = useState<Watchlist[]>([]);
-  const [activeWatchlistId, setActiveWatchlistId] = useState<string>("core-tech");
+  const [watchlists, setWatchlists] = useState<PreferenceWatchlist[]>([]);
+  const [activeWatchlistId, setActiveWatchlistId] = useState<string>(
+    initialPreferences?.activeWatchlistId ?? ""
+  );
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState<string>("");
-  const [filterText, setFilterText] = useState<string>("");
-  const [expandMode, setExpandMode] = useState<ExpandMode>("watchlist");
-  const [sortState, setSortState] = useState<SortState>({
-    column: "symbol",
-    direction: "asc"
-  });
+  const [filterText, setFilterText] = useState<string>(initialPreferences?.filterText ?? "");
+  const [expandMode, setExpandMode] = useState<ExpandMode>(
+    initialPreferences?.expandMode ?? DEFAULT_EXPAND_MODE
+  );
+  const [sortState, setSortState] = useState<SortState>(
+    initialPreferences?.sortState ?? DEFAULT_SORT_STATE
+  );
+  const [visibleColumns, setVisibleColumns] = useState<VisibleMetricColumn[]>(
+    initialPreferences?.visibleColumns ?? DEFAULT_VISIBLE_COLUMNS
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [preferencesNotice, setPreferencesNotice] = useState<string | null>(null);
   const renderStartRef = useRef(0);
 
   if (import.meta.env.DEV && typeof performance !== "undefined") {
@@ -119,9 +143,19 @@ function MonitorPage(): JSX.Element {
         }
 
         setSymbols(symbolResponse);
-        const defaults = createDefaultWatchlists(symbolResponse);
-        setWatchlists(defaults);
-        setActiveWatchlistId(defaults[0]?.id ?? "");
+        const fallbackWatchlists = createDefaultWatchlists(symbolResponse);
+        const hydrated = hydratePreferencesForSymbols(
+          initialPreferences,
+          new Set(symbolResponse.map((item) => item.symbol)),
+          fallbackWatchlists
+        );
+
+        setWatchlists(hydrated.watchlists);
+        setActiveWatchlistId(hydrated.activeWatchlistId);
+        setSortState(hydrated.sortState);
+        setFilterText(hydrated.filterText);
+        setExpandMode(hydrated.expandMode);
+        setVisibleColumns(hydrated.visibleColumns);
       } catch (error) {
         if (cancelled) {
           return;
@@ -138,7 +172,7 @@ function MonitorPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialPreferences]);
 
   const symbolLookup = useMemo(
     () => new Map(symbols.map((symbol) => [symbol.symbol, symbol] as const)),
@@ -193,6 +227,31 @@ function MonitorPage(): JSX.Element {
       setSelectedSymbol(watchlistSymbols[0] ?? null);
     }
   }, [watchlistSymbols, selectedSymbol]);
+
+  useEffect(() => {
+    if (sortState.column !== "symbol" && !visibleColumns.includes(sortState.column)) {
+      setSortState({
+        column: "symbol",
+        direction: "asc"
+      });
+    }
+  }, [sortState, visibleColumns]);
+
+  useEffect(() => {
+    if (watchlists.length === 0) {
+      return;
+    }
+
+    const preferences = createMonitorPreferences({
+      watchlists,
+      activeWatchlistId,
+      sortState,
+      filterText,
+      expandMode,
+      visibleColumns
+    });
+    saveMonitorPreferences(preferences);
+  }, [watchlists, activeWatchlistId, sortState, filterText, expandMode, visibleColumns]);
 
   const displayEntries = useMemo(
     () => createDisplayEntries(watchlistSymbols, expandMode),
@@ -265,6 +324,83 @@ function MonitorPage(): JSX.Element {
     });
   }, []);
 
+  const handleToggleColumn = useCallback((column: VisibleMetricColumn) => {
+    setVisibleColumns((current) => {
+      if (current.includes(column)) {
+        const next = current.filter((value) => value !== column);
+        return next.length > 0 ? next : current;
+      }
+      return [...current, column];
+    });
+  }, []);
+
+  const handleExportPreferences = useCallback(() => {
+    if (watchlists.length === 0) {
+      setPreferencesNotice("No preferences available to export yet.");
+      return;
+    }
+
+    const preferences = createMonitorPreferences({
+      watchlists,
+      activeWatchlistId,
+      sortState,
+      filterText,
+      expandMode,
+      visibleColumns
+    });
+
+    const blob = new Blob([serializeMonitorPreferences(preferences)], {
+      type: "application/json"
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `workspace-monitor-preferences-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+
+    setPreferencesNotice("Preferences exported.");
+  }, [watchlists, activeWatchlistId, sortState, filterText, expandMode, visibleColumns]);
+
+  const handleImportPreferences = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) {
+        return;
+      }
+
+      const rawText = await file.text();
+      const parsed = parseMonitorPreferencesJson(rawText);
+      if (!parsed) {
+        setPreferencesNotice("Invalid preferences file.");
+        return;
+      }
+
+      if (symbols.length === 0) {
+        setPreferencesNotice("Symbols are still loading. Try import again.");
+        return;
+      }
+
+      const fallbackWatchlists = createDefaultWatchlists(symbols);
+      const hydrated = hydratePreferencesForSymbols(
+        parsed,
+        new Set(symbols.map((item) => item.symbol)),
+        fallbackWatchlists
+      );
+
+      setWatchlists(hydrated.watchlists);
+      setActiveWatchlistId(hydrated.activeWatchlistId);
+      setSortState(hydrated.sortState);
+      setFilterText(hydrated.filterText);
+      setExpandMode(hydrated.expandMode);
+      setVisibleColumns(hydrated.visibleColumns);
+      setSelectedSymbol(hydrated.watchlists[0]?.symbols[0] ?? null);
+      setPreferencesNotice("Preferences imported.");
+    },
+    [symbols]
+  );
+
   const selectedSymbolInfo = selectedSymbol ? symbolLookup.get(selectedSymbol) : undefined;
   const selectedQuote = selectedSymbol ? quotesBySymbol.get(selectedSymbol) : undefined;
   const selectedHistory = selectedSymbol ? priceHistoryBySymbol.get(selectedSymbol) ?? [] : [];
@@ -291,7 +427,7 @@ function MonitorPage(): JSX.Element {
 
     const elapsed = performance.now() - renderStartRef.current;
     console.debug(
-      `[perf][render] rows=${visibleRows.length} mode=${expandMode} sort=${sortState.column}:${sortState.direction} filter=\"${filterText}\" in ${elapsed.toFixed(
+      `[perf][render] rows=${visibleRows.length} mode=${expandMode} sort=${sortState.column}:${sortState.direction} filter="${filterText}" in ${elapsed.toFixed(
         2
       )}ms`
     );
@@ -374,7 +510,36 @@ function MonitorPage(): JSX.Element {
         </label>
       </section>
 
+      <section className="preferences-bar">
+        <div className="field">
+          Visible columns
+          <div className="column-toggles">
+            {ALL_METRIC_COLUMNS.map((column) => (
+              <label key={column}>
+                <input
+                  type="checkbox"
+                  checked={visibleColumns.includes(column)}
+                  onChange={() => handleToggleColumn(column)}
+                />
+                {columnLabels[column]}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="preferences-actions">
+          <button type="button" onClick={handleExportPreferences}>
+            Export config JSON
+          </button>
+          <label className="import-button">
+            Import config JSON
+            <input type="file" accept=".json,application/json" onChange={handleImportPreferences} />
+          </label>
+        </div>
+      </section>
+
       <p className="loading-banner">Visible rows: {visibleRows.length}</p>
+      {preferencesNotice ? <p className="loading-banner">{preferencesNotice}</p> : null}
       {loadError ? <p className="error-banner">{loadError}</p> : null}
       {connectionError ? <p className="error-banner">{connectionError}</p> : null}
       {lastMessageTs ? (
@@ -389,6 +554,7 @@ function MonitorPage(): JSX.Element {
           onSelectSymbol={setSelectedSymbol}
           sort={sortState}
           onSortChange={handleSortChange}
+          visibleColumns={visibleColumns}
         />
         <QuotePanel symbolInfo={selectedSymbolInfo} quote={selectedQuote} history={selectedHistory} />
       </section>

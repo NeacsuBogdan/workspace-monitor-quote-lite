@@ -83,3 +83,15 @@ WebSocket:
 - Rules persisted in localStorage (`workspace-alert-rules-v1`)
 - Tick-driven alert evaluation with anti-duplicate transition logic and cooldown
 - Toast notifications plus in-app alert history
+
+## Preferences (Stage 7)
+
+- Persisted monitor preferences in localStorage (`workspace-monitor-preferences-v1`)
+  - watchlists
+  - active watchlist
+  - sort
+  - filter
+  - selected columns
+  - demo row mode
+- Export current preferences to JSON
+- Import preferences from JSON and apply safely against available symbols
