@@ -36,3 +36,23 @@ npm run typecheck
 npm run test
 npm run build
 ```
+
+## Backend API (Stage 1)
+
+REST:
+
+- `GET /health`
+- `GET /metrics`
+- `GET /symbols`
+- `GET /quotes?symbols=AAPL,MSFT` (optional `symbols`, returns snapshot)
+
+WebSocket:
+
+- URL: `ws://localhost:3001/ws`
+- Client messages:
+  - `{ "type": "subscribe", "symbols": ["AAPL"] }`
+  - `{ "type": "unsubscribe", "symbols": ["AAPL"] }`
+- Server messages:
+  - `{ "type": "hello" }`
+  - `{ "type": "tick", "quotes": [...] }` (batched)
+  - `{ "type": "error", "message": "..." }`
