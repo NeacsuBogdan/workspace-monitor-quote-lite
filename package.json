@@ -16,7 +16,9 @@
     "lint": "npm run lint --workspaces --if-present && eslint \"playwright.config.ts\" \"apps/frontend/e2e/**/*.ts\"",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.e2e.json --noEmit",
     "format": "prettier --check .",
-    "format:write": "prettier --write ."
+    "format:write": "prettier --write .",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",

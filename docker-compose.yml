@@ -1,0 +1,24 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: workspace-monitor-backend
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+      SIM_SYMBOLS: 200
+      SIM_TICK_INTERVAL_MS: 100
+      WS_BATCH_INTERVAL_MS: 200
+    ports:
+      - "3001:3001"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    container_name: workspace-monitor-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"

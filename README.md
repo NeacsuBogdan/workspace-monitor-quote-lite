@@ -35,6 +35,8 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
+npm run docker:up
+npm run docker:down
 ```
 
 `npm run test` runs workspace unit tests first, then Playwright e2e.
@@ -111,3 +113,27 @@ WebSocket:
   - explicit snapshot quote error + retry
   - empty symbol universe banner
   - empty watchlist/row message handling
+
+## Docker + CI (Stage 9)
+
+Docker one-command demo:
+
+```bash
+npm run docker:up
+```
+
+- Frontend: `http://localhost:3000`
+- Backend: `http://localhost:3001`
+
+Stop containers:
+
+```bash
+npm run docker:down
+```
+
+GitHub Actions workflow (`.github/workflows/ci.yml`) runs:
+
+- lint
+- typecheck
+- test (unit + Playwright e2e)
+- build
