@@ -9,6 +9,7 @@ interface MonitorGridProps {
   sort: SortState;
   onSortChange: (column: SortColumn) => void;
   visibleColumns: VisibleMetricColumn[];
+  emptyMessage?: string;
 }
 
 interface RowRenderData {
@@ -80,7 +81,7 @@ function getSortIndicator(column: SortColumn, sort: SortState): string {
   if (sort.column !== column) {
     return "";
   }
-  return sort.direction === "asc" ? " ↑" : " ↓";
+  return sort.direction === "asc" ? " ^" : " v";
 }
 
 const GridRow = memo(function GridRow({
@@ -107,6 +108,7 @@ const GridRow = memo(function GridRow({
         className={`monitor-row ${isSelected ? "selected" : ""}`}
         onClick={() => onSelectSymbol(row.baseSymbol)}
         style={{ gridTemplateColumns: gridTemplate }}
+        data-testid={`monitor-row-${row.baseSymbol}`}
       >
         <span className="cell symbol">
           <strong>{row.symbol}</strong>
@@ -192,7 +194,8 @@ function MonitorGrid({
   onSelectSymbol,
   sort,
   onSortChange,
-  visibleColumns
+  visibleColumns,
+  emptyMessage
 }: MonitorGridProps): JSX.Element {
   const listHeight = Math.max(ROW_HEIGHT, Math.min(MAX_LIST_HEIGHT, rows.length * ROW_HEIGHT));
   const activeColumns = ["symbol", ...visibleColumns] as SortColumn[];
@@ -223,7 +226,9 @@ function MonitorGrid({
 
       <div className="monitor-grid-body">
         {rows.length === 0 ? (
-          <div className="empty-grid">No rows match the current filter.</div>
+          <div className="empty-grid" data-testid="monitor-empty-state">
+            {emptyMessage ?? "No rows match the current filter."}
+          </div>
         ) : (
           <List
             className="virtual-list"

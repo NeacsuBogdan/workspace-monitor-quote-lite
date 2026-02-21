@@ -117,8 +117,11 @@ function MonitorPage(): JSX.Element {
     initialPreferences?.visibleColumns ?? DEFAULT_VISIBLE_COLUMNS
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [symbolsLoadError, setSymbolsLoadError] = useState<string | null>(null);
+  const [quotesLoadError, setQuotesLoadError] = useState<string | null>(null);
   const [preferencesNotice, setPreferencesNotice] = useState<string | null>(null);
+  const [symbolsRetryToken, setSymbolsRetryToken] = useState<number>(0);
+  const [quotesRetryToken, setQuotesRetryToken] = useState<number>(0);
   const renderStartRef = useRef(0);
 
   if (import.meta.env.DEV && typeof performance !== "undefined") {
@@ -136,6 +139,8 @@ function MonitorPage(): JSX.Element {
     let cancelled = false;
 
     async function loadSymbols(): Promise<void> {
+      setSymbolsLoadError(null);
+      setIsLoading(true);
       try {
         const symbolResponse = await fetchSymbols();
         if (cancelled) {
@@ -160,7 +165,7 @@ function MonitorPage(): JSX.Element {
         if (cancelled) {
           return;
         }
-        setLoadError(error instanceof Error ? error.message : "Failed to load symbols");
+        setSymbolsLoadError(error instanceof Error ? error.message : "Failed to load symbols");
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -172,7 +177,7 @@ function MonitorPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [initialPreferences]);
+  }, [initialPreferences, symbolsRetryToken]);
 
   const symbolLookup = useMemo(
     () => new Map(symbols.map((symbol) => [symbol.symbol, symbol] as const)),
@@ -193,21 +198,22 @@ function MonitorPage(): JSX.Element {
     async function loadQuotes(): Promise<void> {
       if (watchlistSymbols.length === 0) {
         setSnapshot([]);
+        setQuotesLoadError(null);
         return;
       }
 
       try {
+        setQuotesLoadError(null);
         const quotes = await fetchQuotes(watchlistSymbols);
         if (cancelled) {
           return;
         }
         setSnapshot(quotes);
-        setLoadError(null);
       } catch (error) {
         if (cancelled) {
           return;
         }
-        setLoadError(error instanceof Error ? error.message : "Failed to load quotes");
+        setQuotesLoadError(error instanceof Error ? error.message : "Failed to load quotes");
       }
     }
 
@@ -215,7 +221,7 @@ function MonitorPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [watchlistSymbols, setSnapshot]);
+  }, [watchlistSymbols, setSnapshot, quotesRetryToken]);
 
   useEffect(() => {
     if (watchlistSymbols.length === 0) {
@@ -404,6 +410,19 @@ function MonitorPage(): JSX.Element {
   const selectedSymbolInfo = selectedSymbol ? symbolLookup.get(selectedSymbol) : undefined;
   const selectedQuote = selectedSymbol ? quotesBySymbol.get(selectedSymbol) : undefined;
   const selectedHistory = selectedSymbol ? priceHistoryBySymbol.get(selectedSymbol) ?? [] : [];
+  const monitorEmptyMessage = useMemo(() => {
+    if (watchlists.length === 0) {
+      return "No watchlists are available. Retry symbol load or import preferences.";
+    }
+    if (watchlistSymbols.length === 0) {
+      return "This watchlist has no symbols yet. Add symbols from search.";
+    }
+    return "No rows match the current filter.";
+  }, [watchlists.length, watchlistSymbols.length]);
+
+  const hasRenderableContent = watchlists.length > 0;
+  const hasNoSymbolsFromBackend = !isLoading && symbols.length === 0 && !symbolsLoadError;
+
   const statusLabel = useMemo(() => {
     if (connectionState === "connected") {
       return "Live";
@@ -442,13 +461,15 @@ function MonitorPage(): JSX.Element {
   ]);
 
   return (
-    <main className="monitor-shell">
+    <main className="monitor-shell" data-testid="monitor-page">
       <header className="top-bar">
         <div>
           <h1>Workspace Monitor + Quote Lite</h1>
           <p>Live monitor stream for selected watchlist symbols.</p>
         </div>
-        <div className={`status-chip status-${connectionState}`}>{statusLabel}</div>
+        <div className={`status-chip status-${connectionState}`} data-testid="connection-status">
+          {statusLabel}
+        </div>
       </header>
 
       <section className="toolbar">
@@ -457,7 +478,10 @@ function MonitorPage(): JSX.Element {
           <select
             value={activeWatchlist?.id ?? ""}
             onChange={(event) => setActiveWatchlistId(event.target.value)}
+            disabled={!hasRenderableContent}
+            data-testid="watchlist-select"
           >
+            {watchlists.length === 0 ? <option value="">No watchlists</option> : null}
             {watchlists.map((watchlist) => (
               <option key={watchlist.id} value={watchlist.id}>
                 {watchlist.name}
@@ -474,8 +498,14 @@ function MonitorPage(): JSX.Element {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Type symbol or company name"
               list="symbol-suggestions"
+              data-testid="search-input"
             />
-            <button type="button" onClick={handleAddSymbol}>
+            <button
+              type="button"
+              onClick={handleAddSymbol}
+              disabled={!activeWatchlist || searchInput.trim().length === 0}
+              data-testid="add-symbol-button"
+            >
               Add
             </button>
           </div>
@@ -494,6 +524,7 @@ function MonitorPage(): JSX.Element {
             value={filterText}
             onChange={(event) => setFilterText(event.target.value)}
             placeholder="Filter symbol or company"
+            data-testid="filter-input"
           />
         </label>
 
@@ -502,6 +533,7 @@ function MonitorPage(): JSX.Element {
           <select
             value={expandMode}
             onChange={(event) => setExpandMode(event.target.value as ExpandMode)}
+            data-testid="demo-rows-select"
           >
             <option value="watchlist">Watchlist size</option>
             <option value="5000">5,000 rows</option>
@@ -520,6 +552,7 @@ function MonitorPage(): JSX.Element {
                   type="checkbox"
                   checked={visibleColumns.includes(column)}
                   onChange={() => handleToggleColumn(column)}
+                  data-testid={`column-toggle-${column}`}
                 />
                 {columnLabels[column]}
               </label>
@@ -528,26 +561,67 @@ function MonitorPage(): JSX.Element {
         </div>
 
         <div className="preferences-actions">
-          <button type="button" onClick={handleExportPreferences}>
+          <button type="button" onClick={handleExportPreferences} data-testid="export-preferences-button">
             Export config JSON
           </button>
           <label className="import-button">
             Import config JSON
-            <input type="file" accept=".json,application/json" onChange={handleImportPreferences} />
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportPreferences}
+              data-testid="import-preferences-input"
+            />
           </label>
         </div>
       </section>
 
-      <p className="loading-banner">Visible rows: {visibleRows.length}</p>
-      {preferencesNotice ? <p className="loading-banner">{preferencesNotice}</p> : null}
-      {loadError ? <p className="error-banner">{loadError}</p> : null}
-      {connectionError ? <p className="error-banner">{connectionError}</p> : null}
-      {lastMessageTs ? (
-        <p className="loading-banner">Last stream update: {new Date(lastMessageTs).toLocaleTimeString()}</p>
+      <p className="loading-banner" data-testid="visible-rows-banner">
+        Visible rows: {visibleRows.length}
+      </p>
+      {preferencesNotice ? (
+        <p className="loading-banner" data-testid="preferences-notice-banner">
+          {preferencesNotice}
+        </p>
       ) : null}
-      {isLoading ? <p className="loading-banner">Loading symbols and snapshot quotes...</p> : null}
+      {symbolsLoadError ? (
+        <div className="error-card" data-testid="symbols-error-state">
+          <p className="error-banner">{symbolsLoadError}</p>
+          <button type="button" onClick={() => setSymbolsRetryToken((value) => value + 1)}>
+            Retry symbols load
+          </button>
+        </div>
+      ) : null}
+      {quotesLoadError ? (
+        <div className="error-card" data-testid="quotes-error-state">
+          <p className="error-banner">{quotesLoadError}</p>
+          <button type="button" onClick={() => setQuotesRetryToken((value) => value + 1)}>
+            Retry quote snapshot
+          </button>
+        </div>
+      ) : null}
+      {hasNoSymbolsFromBackend ? (
+        <p className="loading-banner" data-testid="symbols-empty-state">
+          No symbols were returned by backend.
+        </p>
+      ) : null}
+      {connectionError ? (
+        <p className="error-banner" data-testid="connection-error-banner">
+          {connectionError}
+        </p>
+      ) : null}
+      {lastMessageTs ? (
+        <p className="loading-banner" data-testid="stream-update-banner">
+          Last stream update: {new Date(lastMessageTs).toLocaleTimeString()}
+        </p>
+      ) : null}
+      {isLoading ? (
+        <p className="loading-banner" data-testid="symbols-loading-banner">
+          Loading symbols and snapshot quotes...
+        </p>
+      ) : null}
 
-      <section className="content-grid">
+      <section className="content-grid" data-testid="content-grid">
         <MonitorGrid
           rows={visibleRows}
           selectedSymbol={selectedSymbol}
@@ -555,6 +629,7 @@ function MonitorPage(): JSX.Element {
           sort={sortState}
           onSortChange={handleSortChange}
           visibleColumns={visibleColumns}
+          emptyMessage={monitorEmptyMessage}
         />
         <QuotePanel symbolInfo={selectedSymbolInfo} quote={selectedQuote} history={selectedHistory} />
       </section>

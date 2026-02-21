@@ -64,10 +64,10 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
   }
 
   return (
-    <section className="alerts-panel">
+    <section className="alerts-panel" data-testid="alerts-panel">
       <header className="alerts-header">
         <h3>Alerts</h3>
-        <button type="button" onClick={clearHistory}>
+        <button type="button" onClick={clearHistory} data-testid="alerts-clear-history-button">
           Clear history
         </button>
       </header>
@@ -75,7 +75,12 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
       <div className="alerts-create">
         <label className="field">
           Symbol
-          <select value={draftSymbol} onChange={(event) => setDraftSymbol(event.target.value)}>
+          <select
+            value={draftSymbol}
+            onChange={(event) => setDraftSymbol(event.target.value)}
+            data-testid="alerts-symbol-select"
+          >
+            {uniqueSymbolOptions.length === 0 ? <option value="">No symbols</option> : null}
             {uniqueSymbolOptions.map((symbol) => (
               <option key={symbol} value={symbol}>
                 {symbol}
@@ -88,6 +93,7 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
           <select
             value={draftCondition}
             onChange={(event) => setDraftCondition(event.target.value as AlertCondition)}
+            data-testid="alerts-condition-select"
           >
             {conditionOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -103,9 +109,16 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
             step="0.01"
             value={draftThreshold}
             onChange={(event) => setDraftThreshold(event.target.value)}
+            data-testid="alerts-threshold-input"
           />
         </label>
-        <button type="button" className="alerts-add-button" onClick={handleCreateRule}>
+        <button
+          type="button"
+          className="alerts-add-button"
+          onClick={handleCreateRule}
+          disabled={uniqueSymbolOptions.length === 0}
+          data-testid="alerts-add-button"
+        >
           Add alert
         </button>
       </div>
@@ -113,9 +126,11 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
       <div className="alerts-rules">
         <h4>Rules</h4>
         {rules.length === 0 ? (
-          <p className="alerts-empty">No rules configured.</p>
+          <p className="alerts-empty" data-testid="alerts-rules-empty">
+            No rules configured.
+          </p>
         ) : (
-          <ul>
+          <ul data-testid="alerts-rules-list">
             {rules.map((rule) => (
               <li key={rule.id}>
                 <span>
@@ -123,10 +138,10 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
                   {rule.threshold.toFixed(2)}
                 </span>
                 <div className="alerts-actions">
-                  <button type="button" onClick={() => toggleRule(rule.id)}>
+                  <button type="button" onClick={() => toggleRule(rule.id)} data-testid={`alerts-toggle-${rule.id}`}>
                     {rule.enabled ? "Disable" : "Enable"}
                   </button>
-                  <button type="button" onClick={() => removeRule(rule.id)}>
+                  <button type="button" onClick={() => removeRule(rule.id)} data-testid={`alerts-remove-${rule.id}`}>
                     Remove
                   </button>
                 </div>
@@ -139,11 +154,13 @@ function AlertsPanel({ selectedSymbol, symbolOptions }: AlertsPanelProps): JSX.E
       <div className="alerts-history">
         <h4>History</h4>
         {history.length === 0 ? (
-          <p className="alerts-empty">No alerts triggered yet.</p>
+          <p className="alerts-empty" data-testid="alerts-history-empty">
+            No alerts triggered yet.
+          </p>
         ) : (
-          <ul>
+          <ul data-testid="alerts-history-list">
             {history.slice(0, 12).map((event) => (
-              <li key={event.id}>
+              <li key={event.id} data-testid="alerts-history-item">
                 <span>{event.message}</span>
                 <time>{formatHistoryTime(event.ts)}</time>
               </li>

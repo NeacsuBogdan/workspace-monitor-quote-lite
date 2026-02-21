@@ -403,6 +403,13 @@ button {
   color: #7f1d1d;
 }
 
+.error-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .alerts-panel {
   background: var(--surface-strong);
   border: 1px solid var(--line);

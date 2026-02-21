@@ -48,11 +48,11 @@ function AlertToasts(): JSX.Element | null {
   }
 
   return (
-    <aside className="alert-toasts" aria-live="polite">
+    <aside className="alert-toasts" aria-live="polite" data-testid="alert-toasts">
       {toasts.map((toast) => (
-        <div key={toast.id} className="alert-toast">
-          <p>{toast.message}</p>
-          <button type="button" onClick={() => dismissToast(toast.id)}>
+        <div key={toast.id} className="alert-toast" data-testid="alert-toast">
+          <p data-testid="alert-toast-message">{toast.message}</p>
+          <button type="button" onClick={() => dismissToast(toast.id)} data-testid={`alert-toast-dismiss-${toast.id}`}>
             Dismiss
           </button>
         </div>

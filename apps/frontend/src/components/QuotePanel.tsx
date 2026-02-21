@@ -82,7 +82,7 @@ function QuotePanel({ symbolInfo, quote, history }: QuotePanelProps): JSX.Elemen
 
   if (!symbolInfo) {
     return (
-      <aside className="quote-panel empty">
+      <aside className="quote-panel empty" data-testid="quote-panel-empty">
         <h2>Quote Panel</h2>
         <p>Select a symbol in the monitor to view details.</p>
       </aside>
@@ -90,13 +90,13 @@ function QuotePanel({ symbolInfo, quote, history }: QuotePanelProps): JSX.Elemen
   }
 
   return (
-    <aside className="quote-panel">
+    <aside className="quote-panel" data-testid="quote-panel">
       <div className="quote-header">
         <div>
-          <h2>{symbolInfo.symbol}</h2>
+          <h2 data-testid="quote-symbol">{symbolInfo.symbol}</h2>
           <p className="subtitle">{symbolInfo.name}</p>
         </div>
-        <span className={`quote-freshness ${isStale ? "stale" : "fresh"}`}>
+        <span className={`quote-freshness ${isStale ? "stale" : "fresh"}`} data-testid="quote-freshness">
           {isStale ? "Stale" : "Fresh"}
         </span>
       </div>
@@ -132,7 +132,7 @@ function QuotePanel({ symbolInfo, quote, history }: QuotePanelProps): JSX.Elemen
         </div>
       </dl>
       <p className="placeholder-note">Streaming updates active. Panel values follow live monitor ticks.</p>
-      <p className="updated-time">
+      <p className="updated-time" data-testid="quote-updated-time">
         Last updated: {formatTime(quote?.ts)} ({formatAge(quote?.ts, nowTs)})
       </p>
     </aside>

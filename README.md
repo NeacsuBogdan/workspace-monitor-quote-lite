@@ -37,6 +37,8 @@ npm run test
 npm run build
 ```
 
+`npm run test` runs workspace unit tests first, then Playwright e2e.
+
 ## Backend API (Stage 1)
 
 REST:
@@ -95,3 +97,17 @@ WebSocket:
   - demo row mode
 - Export current preferences to JSON
 - Import preferences from JSON and apply safely against available symbols
+
+## QA Hardening (Stage 8)
+
+- Playwright e2e coverage for:
+  - app load + live connection
+  - add symbol + open quote panel
+  - create alert + verify trigger toast/history
+  - monitor empty-filter state
+  - symbols endpoint error-state handling
+- Robust frontend states:
+  - explicit symbols load error + retry
+  - explicit snapshot quote error + retry
+  - empty symbol universe banner
+  - empty watchlist/row message handling
