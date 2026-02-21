@@ -47,6 +47,7 @@ export function useQuoteStream(symbols: string[]): void {
   const stoppedRef = useRef<boolean>(false);
   const lastActivityRef = useRef<number>(Date.now());
   const pendingQuotesRef = useRef<Map<string, Quote>>(new Map());
+  const lastPerfLogRef = useRef<number>(0);
 
   useEffect(() => {
     desiredSymbolsRef.current = normalizeSymbols(symbols);
@@ -117,8 +118,19 @@ export function useQuoteStream(symbols: string[]): void {
         return;
       }
 
+      const startedAt = import.meta.env.DEV && typeof performance !== "undefined" ? performance.now() : 0;
+      const queuedCount = pendingQuotesRef.current.size;
       applyTickBatch([...pendingQuotesRef.current.values()]);
       pendingQuotesRef.current.clear();
+
+      if (import.meta.env.DEV && typeof performance !== "undefined") {
+        const elapsed = performance.now() - startedAt;
+        const now = Date.now();
+        if (now - lastPerfLogRef.current > 2000) {
+          console.debug(`[perf][stream] flushed ${queuedCount} quotes in ${elapsed.toFixed(2)}ms`);
+          lastPerfLogRef.current = now;
+        }
+      }
     }
 
     function queueTickQuotes(quotes: Quote[]): void {

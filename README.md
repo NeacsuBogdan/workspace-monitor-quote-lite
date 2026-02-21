@@ -56,3 +56,14 @@ WebSocket:
   - `{ "type": "hello" }`
   - `{ "type": "tick", "quotes": [...] }` (batched)
   - `{ "type": "error", "message": "..." }`
+
+## Monitor UI (Stage 4)
+
+- Real-time quote stream with reconnect and heartbeat detection
+- Virtualized monitor grid (`react-window`) for large row counts
+- Client-side sort by `Symbol`, `Last`, `Chg`, `Chg%`, `Bid`, `Ask`, `Volume`
+- Text filter across symbol and company name
+- Demo mode expansion to `5,000` and `10,000` rows
+- Dev perf logs:
+  - stream flush timing (`[perf][stream]`)
+  - monitor render timing (`[perf][render]`)
